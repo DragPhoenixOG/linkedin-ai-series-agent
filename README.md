@@ -38,7 +38,8 @@ Every day at 03:30 UTC (9:00 AM IST) a GitHub Actions run:
    opens a GitHub issue with the post, link, scores and sources.
 
 If anything goes wrong it doesn't post. It opens a `needs-attention` issue instead, GitHub emails
-you, and the next day's run tries again.
+you, and the next day's run tries again. Failed runs share that one issue (each adds a comment),
+and it closes itself once a post goes through.
 
 ## How it works
 
@@ -99,7 +100,8 @@ the research sources live in `content/feeds.yaml`.
   dash, "it's not X, it's Y" constructions, three sentences in a row starting with the same
   word, repeated lists of three, emoji bullets, more than one emoji or three hashtags, numbered
   "part N of M" posts, or an opening line shaped like one of the last 5 posts.
-- **A second model as editor.** It scores "sounds like a real person" (needs 8/10), and for
+- **A second model as editor.** It scores "sounds like a real person" (needs 7/10 for straight
+  posts and 8/10 for humorous ones), and for
   humorous posts "actually funny and still professional" (needs 7/10). It gets the lint results
   and today's date, so it doesn't count words or guess at dates, and it quotes every line that
   sounds generic or isn't backed by the research or author facts.
@@ -335,6 +337,8 @@ same steps as tick boxes.
 - On a day when the quality checks fail, nothing is posted, you get a `needs-attention` issue
   with the best draft and the reasons, and the next day's run tries again. With open models
   this happens now and then, so the gap between posts is sometimes 4-5 days instead of 3.
+- A skill topic that fails 2 runs in a row (`max_topic_failures`) moves to the end of
+  `content/topics.yaml`, so one hard topic can't block the queue. It comes round again later.
 
 ### Review before posting
 
@@ -363,7 +367,8 @@ fully automatic posting once you trust the posts.
   `official: true`), remove ones that go quiet, or change the Hacker News queries. The **check**
   run shows which feeds load.
 - **Tone and mix.** In `config.yaml`: `news_post_ratio` and `humour_ratio` (default 0.33 each; 0
-  turns them off), `post_interval_days`, `min_editor_score`, `min_humour_score`, `max_attempts`.
+  turns them off), `post_interval_days`, `min_editor_score` (humorous posts), `min_editor_score_straight`,
+  `min_humour_score`, `max_attempts`.
   The voice itself is in `content/style.md`.
 - **Models or provider.** In `config.yaml`, change `llm_provider` and the model names, and add
   that provider's key as a secret. Run **check** afterwards.
@@ -402,7 +407,7 @@ fully automatic posting once you trust the posts.
 |---|---|
 | `scheduled` | A finished draft waiting out the review window. Close it or label it `reject` to stop it. |
 | `posted` | Every published post: text, LinkedIn link, type, tone, format, editor scores, sources |
-| `needs-attention` | Quality checks failed on every draft and fix round (with the best draft and reasons), the model API or LinkedIn failed, or the topic backlog couldn't be refilled. Nothing was posted. |
+| `needs-attention` | Quality checks failed on every draft and fix round (with the best draft and reasons), the model API or LinkedIn failed, or the topic backlog couldn't be refilled. Nothing was posted. Failed runs reuse one open issue, which closes itself after the next successful post. |
 | `token-expiry` | The LinkedIn token expires within 7 days |
 
 ## Costs

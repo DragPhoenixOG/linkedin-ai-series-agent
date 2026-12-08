@@ -447,6 +447,7 @@ def publish_record(
     top_up_backlog(ctx, notifier, research_notes)
     topics.save_topics(ctx.backlog, ctx.topics_path)
     safely(notify.notify_posted, notifier, record)
+    safely(notify.resolve_run_failure, notifier, f"Posted on {record.date}: {post.url}")
     if scheduled_issue is not None:
         safely(notifier.comment_and_close, scheduled_issue, f"Published: {post.url}")
     write_outputs(slug=record.slug, commit_message=f"chore: post {record.slug}", url=post.url)
@@ -584,9 +585,10 @@ def live_run(ctx: Context) -> int:
         plan, result = generate(ctx)
     except (LLMError, topics.BacklogError, KeyError) as exc:
         safely(
-            notify.notify_failure,
+            notify.notify_run_failure,
             notifier,
-            f"Post needs attention ({ctx.today.isoformat()})",
+            ctx.today,
+            "stopped before a draft was written",
             [f"{type(exc).__name__}: {exc}"],
         )
         log_event(
@@ -596,16 +598,12 @@ def live_run(ctx: Context) -> int:
 
     record = make_record(plan, result, ctx.today)
     if not result.success:
-        safely(
-            notify.notify_failure,
-            notifier,
-            f"Post needs attention: {plan.title} ({ctx.today.isoformat()})",
-            [
-                f"Failed quality checks after {len(result.attempts)} attempts.",
-                *result.best.problems,
-            ],
-            record,
-        )
+        reasons = [f"Failed quality checks after {len(result.attempts)} attempts."]
+        reasons += result.best.problems
+        moved = note_topic_failure(ctx, plan)
+        if moved:
+            reasons.append(moved)
+        safely(notify.notify_run_failure, notifier, ctx.today, plan.title, reasons, record)
         log_event(logger, "run.summary", logging.ERROR, status="quality_failed", usage=ctx.usage())
         return EXIT_FAILED
 
@@ -620,12 +618,40 @@ def live_run(ctx: Context) -> int:
             research_notes=plan.research_notes,
         )
         save_history(ctx.history, ctx.history_path)
+        if plan.topic and plan.topic.failed_runs:
+            plan.topic.failed_runs = 0
+            topics.save_topics(ctx.backlog, ctx.topics_path)
+        safely(
+            notify.resolve_run_failure,
+            notifier,
+            f"A draft passed on {ctx.today.isoformat()} and is scheduled for review"
+            + (f" in #{issue}." if issue else "."),
+        )
         write_outputs(slug=record.slug, commit_message=f"chore: schedule {record.slug}")
         log_event(
             logger, "run.summary", status="scheduled", publish_after=publish_after.isoformat()
         )
         return EXIT_OK
     return publish_record(ctx, record, plan.research_notes, linkedin, notifier)
+
+
+def note_topic_failure(ctx: Context, plan: Plan) -> str:
+    """Count a failed run against its skill topic, and rotate the topic if it keeps failing.
+
+    Returns a line for the failure issue ("" if nothing to say). A topic picked by hand with
+    --topic-id isn't counted: that was a deliberate choice, not the queue.
+    """
+    if plan.topic is None or ctx.args.topic_id:
+        return ""
+    moved = topics.record_failure(ctx.backlog, plan.topic.id, ctx.config.max_topic_failures)
+    topics.save_topics(ctx.backlog, ctx.topics_path)
+    log_event(logger, "topics.failed_run", topic=plan.topic.id, moved_to_end=moved)
+    if moved:
+        return (
+            f'"{plan.topic.title}" failed {ctx.config.max_topic_failures} runs in a row, so it '
+            "moved to the end of the topic queue; the next skill post takes the next topic."
+        )
+    return f'"{plan.topic.title}" has failed {plan.topic.failed_runs} run(s) in a row.'
 
 
 def _schedule(ctx: Context) -> scheduler.ScheduleDecision:

@@ -5,7 +5,6 @@ from __future__ import annotations
 import hashlib
 import io
 import json
-import shutil
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -18,7 +17,7 @@ import yaml
 from agent.config import Config
 from agent.llm import AnthropicLLM, LLMError, OpenAICompatLLM
 from agent.main import EXIT_FAILED, EXIT_OK, EXIT_USAGE, Services, parse_args, run
-from conftest import CLEAN_POST
+from conftest import CLEAN_POST, fresh_repo_copy
 from fakes import FakeClient, FakeLLM, FakeSources, article
 from test_news import HEADLINES, RULES_OFFICIAL, cand, verified
 
@@ -50,8 +49,7 @@ def root(tmp_path: Path) -> Path:
     config = yaml.safe_load((REPO / "config.yaml").read_text(encoding="utf-8"))
     config.update(TEST_SETTINGS)
     (tmp_path / "config.yaml").write_text(yaml.safe_dump(config, sort_keys=False), "utf-8")
-    for folder in ("content", "state", "posts"):
-        shutil.copytree(REPO / folder, tmp_path / folder)
+    fresh_repo_copy(tmp_path)
     return tmp_path
 
 

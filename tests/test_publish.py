@@ -11,7 +11,14 @@ import pytest
 from agent.linkedin import LinkedInAuthError, LinkedInError
 from agent.llm import LLMAuthError, LLMError
 from agent.main import EXIT_FAILED, EXIT_OK, Services, parse_args, run
-from agent.notify import NEEDS_ATTENTION, POSTED, SCHEDULED, TOKEN_EXPIRY, NotifyError
+from agent.notify import (
+    NEEDS_ATTENTION,
+    POSTED,
+    RUN_FAILURE_TITLE,
+    SCHEDULED,
+    TOKEN_EXPIRY,
+    NotifyError,
+)
 from agent.topics import load_topics, save_topics
 from conftest import CLEAN_POST
 from fakes import FakeLinkedIn, FakeLLM, FakeNotifier
@@ -150,23 +157,77 @@ def test_no_token_reminder_when_far_from_expiry(root: Path) -> None:
     assert notifier.issues == {}
 
 
-def test_quality_failure_opens_needs_attention_and_posts_nothing(root: Path) -> None:
-    before = snapshot(root)
-    llm = FakeLLM(
+def failing_llm() -> FakeLLM:
+    return FakeLLM(
         {
             **research_replies(),
             "writer": "<post>Too short.</post>",
             "editor": editor_reply(score=5) | {"rewrite": "Too short."},
         }
     )
+
+
+def test_quality_failure_opens_needs_attention_and_posts_nothing(root: Path) -> None:
+    before = snapshot(root)
     linkedin, notifier = FakeLinkedIn(), FakeNotifier()
-    assert live(root, llm=llm, linkedin=linkedin, notifier=notifier) == EXIT_FAILED
+    assert live(root, llm=failing_llm(), linkedin=linkedin, notifier=notifier) == EXIT_FAILED
     assert linkedin.posts == []
-    assert snapshot(root) == before
+    assert history(root)["posts"] == []
+    changed = {k for k in snapshot(root) if snapshot(root)[k] != before.get(k)}
+    assert changed == {"content/topics.yaml"}  # only the topic's failure count
     [title] = notifier.titles(NEEDS_ATTENTION)
-    assert title == "Post needs attention: From Generative AI to Agentic AI (2026-10-28)"
+    assert title == RUN_FAILURE_TITLE
     body = notifier.issues[1]["body"]
+    assert "2026-10-28, From Generative AI to Agentic AI" in body
     assert "Too short." in body and "[length]" in body
+    assert "has failed 1 run(s) in a row" in body
+    assert load_topics(root / "content" / "topics.yaml")[0].failed_runs == 1
+
+
+def test_repeated_failures_share_one_issue_and_rotate_the_topic(root: Path) -> None:
+    notifier = FakeNotifier()
+    path = root / "content" / "topics.yaml"
+    assert live(root, llm=failing_llm(), notifier=notifier) == EXIT_FAILED
+    assert live(root, llm=failing_llm(), notifier=notifier, date="2026-10-29") == EXIT_FAILED
+
+    # One issue, updated to the latest run, with a comment for the second failure.
+    assert notifier.titles(NEEDS_ATTENTION) == [RUN_FAILURE_TITLE]
+    assert "2026-10-29" in notifier.issues[1]["body"]
+    assert "moved to the end of the topic queue" in notifier.issues[1]["body"]
+    [(number, comment)] = notifier.comments
+    assert number == 1 and comment.startswith("Failed again on 2026-10-29")
+
+    # Two failures in a row: the topic goes to the back and the next one is up.
+    after = load_topics(path)
+    assert after[0].id == "multi-agent-systems"
+    assert after[-1].id == "generative-to-agentic-ai"
+    assert after[-1].failed_runs == 0 and after[-1].status == "pending"
+
+    # A post going through closes the failure issue.
+    linkedin = FakeLinkedIn()
+    assert live(root, llm=happy_llm(), linkedin=linkedin, notifier=notifier, date="2026-10-30") == (
+        EXIT_OK
+    )
+    assert notifier.issues[1]["state"] == "closed"
+    assert notifier.comments[-1][1].startswith("Posted on 2026-10-30")
+    assert load_topics(path)[0].status == "posted"
+
+
+def test_scheduling_a_draft_closes_the_failure_issue(root: Path) -> None:
+    set_review_window(root, 24)
+    notifier = FakeNotifier()
+    assert live(root, llm=failing_llm(), notifier=notifier) == EXIT_FAILED
+    assert live(root, llm=happy_llm(), notifier=notifier, date="2026-10-29") == EXIT_OK
+    assert notifier.issues[1]["state"] == "closed"
+    assert "scheduled for review in #2" in notifier.comments[-1][1]
+    assert load_topics(root / "content" / "topics.yaml")[0].failed_runs == 0
+
+
+def test_topic_picked_by_hand_is_not_counted_as_failing(root: Path) -> None:
+    notifier = FakeNotifier()
+    args = ("--topic-id", "model-context-protocol")
+    assert live(root, *args, llm=failing_llm(), notifier=notifier) == EXIT_FAILED
+    assert all(t.failed_runs == 0 for t in load_topics(root / "content" / "topics.yaml"))
 
 
 def test_expired_token_opens_one_issue_and_keeps_state(root: Path) -> None:
@@ -210,8 +271,9 @@ def test_claude_failure_opens_needs_attention(root: Path) -> None:
     llm = FakeLLM({**research_replies(), "writer": LLMError("overloaded")})
     notifier = FakeNotifier()
     assert live(root, llm=llm, notifier=notifier) == EXIT_FAILED
-    assert notifier.titles(NEEDS_ATTENTION) == ["Post needs attention (2026-10-28)"]
+    assert notifier.titles(NEEDS_ATTENTION) == [RUN_FAILURE_TITLE]
     assert "overloaded" in notifier.issues[1]["body"]
+    assert "stopped before a draft was written" in notifier.issues[1]["body"]
 
 
 def test_github_outage_never_blocks_a_post(root: Path) -> None:

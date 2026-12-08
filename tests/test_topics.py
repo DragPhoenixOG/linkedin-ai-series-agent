@@ -20,8 +20,10 @@ from agent.topics import (
     next_topic,
     pending_topics,
     propose_topics,
+    record_failure,
     save_topics,
 )
+from conftest import reset_topics
 from fakes import FakeLLM
 
 REPO = Path(__file__).resolve().parents[1]
@@ -32,17 +34,19 @@ def topic(i: int, status: str = "pending", title: str | None = None) -> Topic:
 
 
 def test_seed_backlog_loads_in_order() -> None:
+    # The live file changes as topics are posted, rotated or added; the 9 seeds stay in it.
     topics = load_topics(REPO / "content" / "topics.yaml")
-    assert len(topics) == 9
-    assert topics[0].id == "generative-to-agentic-ai"
-    assert topics[-1].title == "From prototype to production"
-    assert all(t.status == "pending" for t in topics)
+    ids = {t.id for t in topics}
+    assert len(topics) >= 9
+    assert {"generative-to-agentic-ai", "prototype-to-production"} <= ids
+    assert all(t.status in ("pending", "posted") for t in topics)
     assert "\n" not in topics[1].angle
 
 
 def test_save_and_reload_round_trip(tmp_path: Path) -> None:
     path = tmp_path / "topics.yaml"
     shutil.copy(REPO / "content" / "topics.yaml", path)
+    reset_topics(path)
     topics = load_topics(path)
     mark_posted(topics, "multi-agent-systems", date(2026, 10, 28), "https://linkedin.example/1")
     save_topics(topics, path)
@@ -172,3 +176,32 @@ def test_propose_topics_uses_structured_output() -> None:
     assert call["json_schema"] is not None
     assert "Some research note" in call["prompt"]
     assert "Posted thing" in call["prompt"]
+
+
+def test_record_failure_counts_then_moves_topic_to_the_back() -> None:
+    topics = [topic(1, "posted"), topic(2), topic(3)]
+    assert record_failure(topics, "t2", 2) is False
+    assert topics[1].failed_runs == 1
+    assert record_failure(topics, "t2", 2) is True
+    assert [t.id for t in topics] == ["t1", "t3", "t2"]
+    assert topics[-1].failed_runs == 0
+    assert next_topic(topics).id == "t3"
+
+
+def test_record_failure_zero_limit_never_moves() -> None:
+    topics = [topic(1), topic(2)]
+    for _ in range(5):
+        assert record_failure(topics, "t1", 0) is False
+    assert topics[0].id == "t1" and topics[0].failed_runs == 5
+
+
+def test_failed_runs_saved_only_when_set(tmp_path: Path) -> None:
+    path = tmp_path / "topics.yaml"
+    topics = [topic(1), topic(2)]
+    record_failure(topics, "t1", 2)
+    save_topics(topics, path)
+    text = path.read_text()
+    assert text.count("failed_runs") == 2  # the header comment and topic t1
+    assert load_topics(path)[0].failed_runs == 1
+    mark_posted(topics, "t1", date(2026, 12, 8), None)
+    assert topics[0].failed_runs == 0

@@ -303,3 +303,33 @@ def test_the_fix_prompt_knows_the_word_count_and_keeps_meaning() -> None:
     words = lint_post(BAD_POST, LintLimits.from_config(Config()), []).word_count
     assert f"The post has {words} words" in fix_prompt and "between 120 and 250" in fix_prompt
     assert "Never just delete the" in fix_prompt
+
+
+def test_straight_posts_can_have_their_own_pass_mark() -> None:
+    config = Config(min_editor_score=8, min_editor_score_straight=7)
+    llm = FakeLLM({"writer": f"<post>{CLEAN_POST}</post>", "editor": review(7, CLEAN_POST)})
+    result = generate_post(llm, config, brief(tone="straight"))
+    assert result.success and len(result.attempts) == 1
+
+
+def test_humorous_posts_keep_the_main_pass_mark() -> None:
+    config = Config(min_editor_score=8, min_editor_score_straight=7)
+    llm = FakeLLM(
+        {
+            "writer": f"<post>{CLEAN_POST}</post>",
+            "editor": seq(review(7, CLEAN_POST, humour=8), review(8, CLEAN_POST, humour=8)),
+        }
+    )
+    result = generate_post(llm, config, brief(tone="humorous"))
+    assert result.success and len(result.attempts) == 2
+    assert "7/10; needs 8" in result.attempts[0].problems[0]
+
+
+def test_a_lower_straight_pass_mark_still_blocks_unsupported_claims_and_lint() -> None:
+    config = Config(min_editor_score=8, min_editor_score_straight=7)
+    claims = review(7, CLEAN_POST) | {"fact_problems": ["Invented a team story"]}
+    llm = FakeLLM({"writer": f"<post>{BAD_POST}</post>", "editor": claims, "writer.fix": NO_EDITS})
+    result = generate_post(llm, config, brief(tone="straight"))
+    assert not result.success
+    problems = " ".join(result.best.problems)
+    assert "unsupported claim" in problems and "banned" in problems.lower()
