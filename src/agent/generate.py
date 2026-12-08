@@ -161,6 +161,7 @@ LOCAL_RULES = {
     "em_dash",
     "length",  # a few words short or long: fixed by extending or trimming one sentence
     "not_x_its_y",
+    "repeated_sentence",  # delete the second copy
     "repeated_sentence_start",
     "triad",
 }
