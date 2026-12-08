@@ -2,7 +2,15 @@
 
 from __future__ import annotations
 
+import json
+import shutil
+from pathlib import Path
+
 import pytest
+
+from agent.topics import PENDING, load_topics, save_topics
+
+REPO = Path(__file__).resolve().parents[1]
 
 # A post that passes every lint rule on its own. Tests append or swap lines to trip one rule.
 CLEAN_POST = """Last month a returns flow broke because two systems disagreed on what "cancelled" meant.
@@ -23,3 +31,29 @@ The model gets the headlines. The plumbing decides whether anyone trusts it enou
 @pytest.fixture
 def clean_post() -> str:
     return CLEAN_POST
+
+
+def fresh_repo_copy(target: Path) -> None:
+    """Copy content/, state/ and posts/ into `target` as they were before the first post.
+
+    The live repo's state changes every time the agent posts (the workflow commits it back), so
+    tests start from the seed backlog and an empty history rather than from whatever is live.
+    """
+    shutil.copytree(REPO / "content", target / "content")
+    (target / "state").mkdir()
+    (target / "state" / "history.json").write_text(json.dumps({"posts": []}), "utf-8")
+    (target / "posts").mkdir()
+    reset_topics(target / "content" / "topics.yaml")
+
+
+def reset_topics(path: Path) -> None:
+    """Mark every topic in a backlog file pending again (the seed state)."""
+    topics = load_topics(path)
+    for topic in topics:
+        topic.status, topic.posted_on, topic.linkedin_url, topic.failed_runs = (
+            PENDING,
+            None,
+            None,
+            0,
+        )
+    save_topics(topics, path)

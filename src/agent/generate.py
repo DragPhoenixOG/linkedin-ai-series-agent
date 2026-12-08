@@ -73,10 +73,10 @@ def score_problems(review: EditorReview, brief: PostBrief, config: Config) -> li
     if not review.is_complete(brief.tone == "humorous"):
         return ["The editor returned an incomplete review (no scores)."]
     problems = []
-    if review.human_score < config.min_editor_score:
+    needed = config.pass_score(brief.tone)
+    if review.human_score < needed:
         problems.append(
-            f'Editor scored "sounds like a real person" {review.human_score}/10; '
-            f"needs {config.min_editor_score}."
+            f'Editor scored "sounds like a real person" {review.human_score}/10; needs {needed}.'
         )
     if brief.tone == "humorous" and (review.humour_score or 0) < config.min_humour_score:
         problems.append(
@@ -161,6 +161,7 @@ LOCAL_RULES = {
     "em_dash",
     "length",  # a few words short or long: fixed by extending or trimming one sentence
     "not_x_its_y",
+    "repeated_sentence",  # delete the second copy
     "repeated_sentence_start",
     "triad",
 }
@@ -171,7 +172,7 @@ def only_sentence_problems(attempt: Attempt, brief: PostBrief, config: Config) -
     review = attempt.review
     if not review.is_complete(brief.tone == "humorous"):
         return False
-    if review.human_score < config.min_editor_score:
+    if review.human_score < config.pass_score(brief.tone):
         return False
     if brief.tone == "humorous" and (review.humour_score or 0) < config.min_humour_score:
         return False

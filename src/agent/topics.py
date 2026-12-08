@@ -35,6 +35,8 @@ TOPICS_HEADER = """\
 #
 # To add a topic by hand, append an entry with a unique id and `status: pending`.
 # Fields: id, title, angle, status (pending | posted), posted_on, linkedin_url, source.
+# failed_runs counts runs in a row that couldn't write this topic; at `max_topic_failures` the
+# topic moves to the end of the queue so the next one gets a turn.
 
 """
 
@@ -54,6 +56,7 @@ class Topic:
     posted_on: str | None = None
     linkedin_url: str | None = None
     source: str = "seed"
+    failed_runs: int = 0
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Topic:
@@ -66,7 +69,15 @@ class Topic:
             posted_on=posted_on.isoformat() if isinstance(posted_on, date) else posted_on,
             linkedin_url=data.get("linkedin_url"),
             source=data.get("source", "seed"),
+            failed_runs=int(data.get("failed_runs") or 0),
         )
+
+    def to_dict(self) -> dict[str, Any]:
+        """YAML fields; `failed_runs` only while it's above zero, to keep the file tidy."""
+        data = asdict(self)
+        if not self.failed_runs:
+            del data["failed_runs"]
+        return data
 
 
 def load_topics(path: Path) -> list[Topic]:
@@ -82,7 +93,7 @@ def load_topics(path: Path) -> list[Topic]:
 def save_topics(topics: list[Topic], path: Path) -> None:
     """Write the backlog back to YAML with the explanatory header."""
     body = yaml.safe_dump(
-        {"topics": [asdict(t) for t in topics]}, sort_keys=False, allow_unicode=True, width=100
+        {"topics": [t.to_dict() for t in topics]}, sort_keys=False, allow_unicode=True, width=100
     )
     path.write_text(TOPICS_HEADER + body, encoding="utf-8")
 
@@ -112,7 +123,26 @@ def mark_posted(
             topic.status = POSTED
             topic.posted_on = posted_on.isoformat()
             topic.linkedin_url = linkedin_url
+            topic.failed_runs = 0
             return
+    raise KeyError(f"Unknown topic id: {topic_id}")
+
+
+def record_failure(topics: list[Topic], topic_id: str, max_failures: int) -> bool:
+    """Count a run that couldn't write this topic. Returns True if it moved to the back.
+
+    A topic that keeps failing would otherwise stay first in the queue and be retried every
+    day. After `max_failures` runs in a row it goes to the end of the list (count reset), so
+    the next pending topic gets a turn and this one comes round again later.
+    """
+    for index, topic in enumerate(topics):
+        if topic.id == topic_id:
+            topic.failed_runs += 1
+            if max_failures > 0 and topic.failed_runs >= max_failures:
+                topic.failed_runs = 0
+                topics.append(topics.pop(index))
+                return True
+            return False
     raise KeyError(f"Unknown topic id: {topic_id}")
 
 
