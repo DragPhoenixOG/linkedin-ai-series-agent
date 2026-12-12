@@ -140,5 +140,67 @@
       "urn": "urn:li:share:7528428997962133504",
       "linkedin_url": "https://www.linkedin.com/feed/update/urn:li:share:7528428997962133504/"
     }
-  ]
+  ],
+  "pending": {
+    "record": {
+      "date": "2026-12-12",
+      "post_type": "news",
+      "tone": "straight",
+      "format": "contrarian",
+      "text": "OpenAI shipped GPT-6.3 Astra yesterday. Audio and video in one native model, no more stitching together separate tools that used to break motion into still frames and transcripts.\n\nThey're saying it now perceives motion and sound directly. Cleaner demos write themselves. I've watched enough launches to wait for the production stories.\n\nNative multimodal sounds like less plumbing. In practice it means one opaque box instead of four transparent ones. The old pipeline had steps you could isolate and debug. Now the model hears tone, sees movement, and decides intent somewhere inside weights you can't inspect. Auditing what actually happened gets harder, not easier.\n\nThe 3x rate limits for Plus and Pro users are concrete. What happens when someone shouts over a bad connection, or turns away mid-sentence, or two people argue about whether to cancel, I want to see in real deployments before I trust the graceful handling.\n\nWiring this into order flows would need logging that captures what the model perceived, not just what it decided. Circuit breakers for when interpretation drifts. Retries that don't ask a frustrated customer to repeat themselves while their order times out.\n\nOpenAI built the capability. Turning it into something you can ship and explain when it goes wrong, that's still on us.\n\nhttps://openai.com/index/introducing-gpt-6-3-astra\n\n#MultimodalAI #EnterpriseReliability #AgentEngineering",
+      "slug": "openai-launches-gpt-6-3-astra-its-new-flagship-mod",
+      "topic_id": null,
+      "topic_title": null,
+      "news_story": {
+        "key": "openai-launches-gpt-6-3-astra-its-new-flagship-model-with-native-multimodal-perc",
+        "title": "OpenAI launches GPT-6.3 Astra, its new flagship model with native multimodal perception",
+        "summary": "On December 11, 2026, OpenAI introduced GPT-6.3 Astra, its new flagship AI model. The company states this model can perceive audio and video natively for the first time, instead of using separate tools.",
+        "date": "2026-12-11",
+        "sources": [
+          {
+            "url": "https://openai.com/index/introducing-gpt-6-3-astra",
+            "title": "Introducing GPT‑6.3 Astra",
+            "publisher": "OpenAI News",
+            "official": true
+          },
+          {
+            "url": "https://www.theverge.com/ai-artificial-intelligence/1054987/openai-gpt-6-3-astra",
+            "title": "OpenAI says GPT-6.3 Astra now natively understands video and audio",
+            "publisher": "The Verge AI",
+            "official": false
+          }
+        ],
+        "angle": "Discuss the engineering implications of natively integrated multimodal understanding vs. tool-based systems for agent reliability and latency.",
+        "details": [
+          "GPT-6.3 Astra is described by OpenAI as its 'new flagship model for your hardest work' [A1].",
+          "The company states 'for the first time, Astra can perceive motion and sound directly,' allowing it to understand how speech, audio, and action fit together [A1].",
+          "The Verge article, citing OpenAI, confirms the model 'can perceive audio and video natively for the first time' and no longer uses tools that broke motion and sound into still images and text transcripts first [A2].",
+          "OpenAI is increasing GPT-6.3 Astra usage by 3x compared to GPT-6.2 Astra for ChatGPT Plus, Pro, and Business users, and it is rolling out now in ChatGPT and Codex [A1, A2]."
+        ]
+      },
+      "sources": [
+        {
+          "url": "https://openai.com/index/introducing-gpt-6-3-astra",
+          "title": "Introducing GPT‑6.3 Astra",
+          "publisher": "OpenAI News",
+          "official": true
+        },
+        {
+          "url": "https://www.theverge.com/ai-artificial-intelligence/1054987/openai-gpt-6-3-astra",
+          "title": "OpenAI says GPT-6.3 Astra now natively understands video and audio",
+          "publisher": "The Verge AI",
+          "official": false
+        }
+      ],
+      "editor_score": 8,
+      "humour_score": null,
+      "attempts": 6,
+      "urn": null,
+      "linkedin_url": null
+    },
+    "created_at": "2026-12-12T18:38:24.094871+00:00",
+    "publish_after": "2026-12-13T14:38:24.094871+00:00",
+    "issue_number": 70,
+    "research_notes": "Verified story (2026-12-11): OpenAI launches GPT-6.3 Astra, its new flagship model with native multimodal perception\nOn December 11, 2026, OpenAI introduced GPT-6.3 Astra, its new flagship AI model. The company states this model can perceive audio and video natively for the first time, instead of using separate tools.\n   Details stated in the articles:\n   - GPT-6.3 Astra is described by OpenAI as its 'new flagship model for your hardest work' [A1].\n   - The company states 'for the first time, Astra can perceive motion and sound directly,' allowing it to understand how speech, audio, and action fit together [A1].\n   - The Verge article, citing OpenAI, confirms the model 'can perceive audio and video natively for the first time' and no longer uses tools that broke motion and sound into still images and text transcripts first [A2].\n   - OpenAI is increasing GPT-6.3 Astra usage by 3x compared to GPT-6.2 Astra for ChatGPT Plus, Pro, and Business users, and it is rolling out now in ChatGPT and Codex [A1, A2].\n   Sources:\n   - OpenAI News (official) <https://openai.com/index/introducing-gpt-6-3-astra>\n   - The Verge AI <https://www.theverge.com/ai-artificial-intelligence/1054987/openai-gpt-6-3-astra>"
+  }
 }
