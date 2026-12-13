@@ -2,6 +2,8 @@
 
 - `posted`: one issue per published post, with the text, link, scores and sources.
 - `needs-attention`: generation failed, LinkedIn rejected the post, or the token stopped working.
+  Failed runs share one open issue (updated, with a comment per run) that closes itself once a
+  post goes through.
 - `token-expiry`: one open reminder (updated, never duplicated) when the token is about to expire.
 - `scheduled`: a draft waiting out the optional review window. Close it or add the `reject`
   label to stop it from being published.
@@ -40,6 +42,7 @@ LABEL_COLORS = {
     TOKEN_EXPIRY: "5319e7",
 }
 TOKEN_FAILURE_TITLE = "LinkedIn token rejected: re-run scripts/linkedin_auth.py"
+RUN_FAILURE_TITLE = "Posting failed: the latest run needs attention"
 
 
 class NotifyError(RuntimeError):
@@ -52,6 +55,7 @@ class Notifier(Protocol):
     def create_issue(self, title: str, body: str, labels: list[str]) -> int | None: ...
     def find_open_issue(self, label: str, title: str | None = None) -> int | None: ...
     def update_issue(self, number: int, title: str, body: str) -> None: ...
+    def comment(self, number: int, comment: str) -> None: ...
     def comment_and_close(self, number: int, comment: str) -> None: ...
     def issue_state(self, number: int) -> tuple[str, list[str]] | None: ...
 
@@ -68,6 +72,9 @@ class LogNotifier:
 
     def update_issue(self, number: int, title: str, body: str) -> None:
         log_event(logger, "notify.update_skipped", number=number, title=title)
+
+    def comment(self, number: int, comment: str) -> None:
+        log_event(logger, "notify.comment_skipped", number=number)
 
     def comment_and_close(self, number: int, comment: str) -> None:
         log_event(logger, "notify.close_skipped", number=number)
@@ -137,8 +144,11 @@ class GitHubNotifier:
         )
         log_event(logger, "notify.issue_updated", number=number)
 
-    def comment_and_close(self, number: int, comment: str) -> None:
+    def comment(self, number: int, comment: str) -> None:
         self._call("POST", f"/repos/{self.repo}/issues/{number}/comments", json={"body": comment})
+
+    def comment_and_close(self, number: int, comment: str) -> None:
+        self.comment(number, comment)
         self._call("PATCH", f"/repos/{self.repo}/issues/{number}", json={"state": "closed"})
 
     def issue_state(self, number: int) -> tuple[str, list[str]] | None:
@@ -207,6 +217,45 @@ def notify_failure(
         lines += ["", "## Best draft", "", post_details(record)]
     lines += ["", "The next scheduled run will try again on its own."]
     return notifier.create_issue(title, "\n".join(lines), [NEEDS_ATTENTION])
+
+
+def notify_run_failure(
+    notifier: Notifier,
+    today: date,
+    subject: str,
+    reasons: list[str],
+    record: PostRecord | None = None,
+) -> int | None:
+    """Report a failed run on the one open run-failure issue, opening it if there is none.
+
+    The body always shows the latest run (with its best draft); each further failure adds a
+    short comment, so a stuck agent leaves one issue rather than one a day.
+    """
+    lines = [f"**Latest failed run:** {today.isoformat()}, {subject}", ""]
+    lines += ["Nothing was posted. What went wrong:", ""]
+    lines += [f"- {r}" for r in reasons] or ["- (no details)"]
+    if record:
+        lines += ["", "## Best draft", "", post_details(record)]
+    lines += [
+        "",
+        "The next scheduled run will try again on its own, and this issue closes itself once "
+        "a post goes through.",
+    ]
+    body = "\n".join(lines)
+    existing = notifier.find_open_issue(NEEDS_ATTENTION, RUN_FAILURE_TITLE)
+    if existing is None:
+        return notifier.create_issue(RUN_FAILURE_TITLE, body, [NEEDS_ATTENTION])
+    notifier.update_issue(existing, RUN_FAILURE_TITLE, body)
+    first = reasons[0] if reasons else "no details"
+    notifier.comment(existing, f"Failed again on {today.isoformat()} ({subject}): {first}")
+    return existing
+
+
+def resolve_run_failure(notifier: Notifier, message: str) -> None:
+    """Close the open run-failure issue, if any, now that a post has gone through."""
+    existing = notifier.find_open_issue(NEEDS_ATTENTION, RUN_FAILURE_TITLE)
+    if existing is not None:
+        notifier.comment_and_close(existing, message)
 
 
 def notify_token_failure(notifier: Notifier, detail: str, today: date) -> int | None:

@@ -187,6 +187,27 @@ def test_two_sentences_same_start_pass(clean_post: str) -> None:
     assert "repeated_sentence_start" not in rules(with_line(clean_post, line))
 
 
+# --- repeated sentences ------------------------------------------------------------------
+
+
+def test_a_sentence_repeated_word_for_word_fails(clean_post: str) -> None:
+    line = (
+        "Petabytes of file storage, now reachable through a single MCP server. "
+        "Petabytes of file storage, now reachable through a single MCP server."
+    )
+    assert "repeated_sentence" in rules(with_line(clean_post, line))
+
+
+def test_a_repeat_in_another_paragraph_or_case_fails(clean_post: str) -> None:
+    line = "One server gives you one audit trail.\n\nOne server gives you one audit trail!"
+    assert "repeated_sentence" in rules(with_line(clean_post, line))
+
+
+def test_short_repeated_beats_pass(clean_post: str) -> None:
+    line = "Same idea. The plumbing changed, the job didn't. Same idea."
+    assert "repeated_sentence" not in rules(with_line(clean_post, line))
+
+
 # --- emoji -------------------------------------------------------------------------------
 
 

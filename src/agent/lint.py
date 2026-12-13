@@ -401,6 +401,19 @@ def _check_sentence_starts(text: str) -> list[LintIssue]:
     return []
 
 
+def _check_repeated_sentences(text: str) -> list[LintIssue]:
+    """The same sentence twice (usually a botched edit), ignoring case and punctuation."""
+    seen: set[str] = set()
+    for sentence in sentences(text):
+        words = tuple(w.lower() for w in _WORD_RE.findall(sentence))
+        if len(words) < 4:  # "Same pattern." can fairly come back as a short beat
+            continue
+        if words in seen:
+            return [LintIssue("repeated_sentence", f'This sentence appears twice: "{sentence}"')]
+        seen.add(words)
+    return []
+
+
 def _check_emoji(text: str, limits: LintLimits) -> list[LintIssue]:
     issues = []
     count = len(EMOJI_RE.findall(text))
@@ -544,6 +557,7 @@ def lint_post(
     issues += _check_em_dashes(prose, limits)
     issues += _check_not_x_its_y(prose)
     issues += _check_sentence_starts(norm)
+    issues += _check_repeated_sentences(norm)
     issues += _check_emoji(norm, limits)
     issues += _check_hashtags(norm, limits)
     issues += _check_triads(norm)

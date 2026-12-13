@@ -148,8 +148,11 @@ class FakeNotifier:
     def update_issue(self, number: int, title: str, body: str) -> None:
         self.issues[number].update(title=title, body=body)
 
-    def comment_and_close(self, number: int, comment: str) -> None:
+    def comment(self, number: int, comment: str) -> None:
         self.comments.append((number, comment))
+
+    def comment_and_close(self, number: int, comment: str) -> None:
+        self.comment(number, comment)
         self.issues[number]["state"] = "closed"
 
     def issue_state(self, number: int) -> tuple[str, list[str]] | None:

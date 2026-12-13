@@ -54,7 +54,9 @@ max_bullets: 4
 max_links: 1
 
 # --- Quality gates --------------------------------------------------------
-min_editor_score: 8
+min_editor_score: 8                 # "sounds like a real person" pass mark for humorous posts
+min_editor_score_straight: 7        # ...and for straight posts (lint and fact checks still apply;
+                                    # lowered from 8 in Dec 2026 after 18 runs stuck at 7/10)
 min_humour_score: 7
 max_attempts: 5                     # write -> edit -> lint rounds before giving up (brief: 3; raised to 5, Oct 2026)
 
@@ -68,6 +70,7 @@ humour_ratio: 0.33
 
 # --- Topic backlog ----------------------------------------------------------
 auto_extend_topics: true
+max_topic_failures: 2               # a skill topic that fails this many runs moves to the end of the queue
 min_pending_topics: 3
 new_topics_per_extension: 5
 

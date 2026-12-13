@@ -222,9 +222,13 @@ Patterns (lint must fail):
    generic, then returns a rewritten version. Instructions: cut filler, replace abstractions with
    specifics, break the rhythm, remove anything that sounds like a slogan, keep all facts accurate.
 3. **Lint:** deterministic Python checks (section above + length + hashtag/emoji counts).
-4. If lint fails or editor score < 8, feed the failures back and retry. Max 3 attempts.
+4. If lint fails or editor score < 8 (< 7 for straight posts, changed Dec 2026 with my OK after
+   straight drafts got stuck at 7/10 for weeks; unsupported claims and lint still block), feed the
+   failures back and retry. Max 3 attempts.
    If still failing: don't post; open a GitHub Issue labelled `needs-attention` with the best
-   draft and the failure reasons.
+   draft and the failure reasons. Failed runs share one open issue (updated each run) that
+   closes itself once a post goes through. A skill topic that fails 2 runs in a row moves to
+   the end of the queue so the next topic gets a turn.
 
 ### Facts
 - Any claim about a recent development must come from the web search results in that run.
@@ -364,12 +368,14 @@ max_hashtags: 3
 max_emojis: 1
 max_em_dashes: 1
 min_editor_score: 8
+min_editor_score_straight: 7
 max_attempts: 3
 news_post_ratio: 0.33
 news_lookback_days: 7
 humour_ratio: 0.33
 min_humour_score: 7
 auto_extend_topics: true
+max_topic_failures: 2
 review_window_hours: 0
 linkedin_api_version: "YYYYMM"   # set to a currently supported version
 dry_run: false

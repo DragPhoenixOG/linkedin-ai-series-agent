@@ -46,6 +46,7 @@ class Config:
     max_links: int = 1
 
     min_editor_score: int = 8
+    min_editor_score_straight: int = 8
     min_humour_score: int = 7
     max_attempts: int = 5
 
@@ -57,6 +58,7 @@ class Config:
     humour_ratio: float = 0.33
 
     auto_extend_topics: bool = True
+    max_topic_failures: int = 2
     min_pending_topics: int = 3
     new_topics_per_extension: int = 5
 
@@ -64,6 +66,10 @@ class Config:
     linkedin_api_version: str = "202610"
     token_warning_days: int = 7
     dry_run: bool = False
+
+    def pass_score(self, tone: str) -> int:
+        """The "sounds like a real person" score a post of this tone needs."""
+        return self.min_editor_score_straight if tone == "straight" else self.min_editor_score
 
 
 def load_config(path: Path) -> Config:
